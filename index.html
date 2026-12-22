@@ -1,83 +1,100 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리 반 모의 주식</title><style>
-*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#172435;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:24px}section,header{background:white;border-radius:16px;padding:20px;margin:16px 0}header{background:#132a45;color:white}h1,h2{margin:0 0 12px}input,button,select{font:inherit;padding:9px 12px;margin:4px;border:1px solid #a1aabb;border-radius:8px}button{background:#163f76;color:white;cursor:pointer}button:disabled{opacity:.45}label{display:inline-block}#message{min-height:1.6em;color:#9c2626}li{margin:5px 0}small{color:#526074}
-</style></head><body><main><header><h1>우리 반 모의 주식</h1>가상 자금으로 거래하는 교실 주식시장</header><p id="message" role="status"></p>
-<section id="login" hidden><h2>학번으로 로그인</h2><form id="loginForm"><label>학번 <input id="student" required pattern="admin|21(0[1-9]|1[0-9]|2[0-4])" maxlength="5" autocomplete="username"></label><label>비밀번호 <input id="password" type="password" autocomplete="current-password"></label><button>로그인</button></form><button id="google" type="button">관리자 Google 로그인</button><details><summary>학생 첫 로그인 안내</summary>비밀번호에 0000을 입력한 뒤 관리자가 전달한 개인 등록 코드를 입력하세요.</details></section>
-<button id="logout" hidden>로그아웃</button>
-<section id="claim" hidden><h2>최초 관리자 등록</h2><form id="claimForm"><label>등록 코드 <input id="setupCode" type="password" required></label><button>관리자 등록</button></form></section><section id="admin" hidden><h2>관리자 · 학생 계정</h2><p>없는 계정만 생성합니다. 초기 비밀번호 CSV는 학생에게 개별 전달하고 GitHub에 올리지 마세요.</p><button id="createStudents">2101~2124 계정 생성</button><ul id="students"></ul><h2>학생별 계좌</h2><button id="overview">계좌·시세 새로고침</button><div style="overflow:auto"><table><thead><tr><th>학번</th><th>이름</th><th>현금</th><th>보유 종목</th><th>평가액</th><th>총자산</th></tr></thead><tbody id="accounts"></tbody></table></div><h2 id="historyTitle">거래 기록</h2><ol id="history"></ol><button id="more" hidden>이전 거래 더 보기</button></section><section id="intro" hidden><h2>이름 등록</h2><form id="nameForm"><label>이름 <input id="name" required maxlength="30"></label><label>새 비밀번호 <input id="newPassword" type="password" required minlength="8" autocomplete="new-password"></label><button>등록하고 입장</button></form></section>
-<div id="game" hidden><section><h2 id="greeting"></h2><p id="balance"></p></section><section><h2>시장 가격</h2><small id="clock"></small><ul id="quotes"></ul><form id="tradeForm"><label>종목 <select id="symbol"></select></label><label>수량 <input id="qty" type="number" min="1" max="1000" value="1" required></label><button value="buy" disabled>매수</button><button value="sell" disabled>매도</button></form></section><section><h2>내 보유 주식</h2><ul id="holdings"></ul></section><section><h2>최근 거래</h2><ol id="recent"></ol></section></div>
-</main><script type="module">
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>우리 반 모의 주식</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#17263b;background:#f2f5fa;font-size:16px}
+    *{box-sizing:border-box} body{margin:0} button,input,select{font:inherit} button{cursor:pointer} button:disabled{opacity:.5;cursor:not-allowed}
+    .wrap{max-width:1120px;margin:auto;padding:24px 18px 60px}.hero{background:linear-gradient(120deg,#122b4b,#244e80);color:white;border-radius:20px;padding:24px 26px;display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-size:.78rem;letter-spacing:.14em;opacity:.8;font-weight:700}.hero h1{font-size:1.65rem;margin:5px 0}.hero p{margin:0;opacity:.8;font-size:.92rem}.badge{background:#ffffff20;border:1px solid #ffffff40;padding:7px 12px;border-radius:40px;white-space:nowrap;font-size:.82rem}.status{margin:14px 0;min-height:1.4em;font-size:.9rem;color:#31587f}.status.error{color:#b42237}
+    .card{background:white;border:1px solid #e4eaf2;border-radius:17px;padding:22px;margin-bottom:16px;box-shadow:0 5px 20px #1d3f6410}.login-card{max-width:460px;margin:36px auto}h2{font-size:1.15rem;margin:0 0 8px}h3{font-size:1rem;margin:0 0 12px}.muted{color:#637489;font-size:.9rem}label{display:block;font-weight:650;font-size:.9rem;margin:14px 0 6px}input,select{width:100%;border:1px solid #cbd6e2;border-radius:9px;padding:11px 12px;background:white;color:#17263b}input:focus,select:focus{outline:2px solid #9bc4f7;border-color:#4177b6}.btn{background:#1c5189;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:700}.btn.secondary{background:#edf3fa;color:#235481}.btn.red{background:#ad3c4d}.full{width:100%;margin-top:18px}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.metric{background:#f3f7fb;padding:17px;border-radius:12px}.metric span{display:block;color:#66798e;font-size:.83rem;margin-bottom:4px}.metric strong{font-size:1.3rem}.market-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:15px}.stock{background:#f5f8fc;border:1px solid #e7eef7;border-radius:12px;padding:14px}.stock span{display:block;color:#5f7288;font-size:.85rem}.stock strong{display:block;font-size:1.2rem;margin-top:5px}.trade-grid{display:grid;grid-template-columns:2fr 1fr auto auto;gap:10px;align-items:end}.trade-grid label{margin-top:0}.list{margin:0;padding-left:20px}.list li{padding:6px 0;color:#40536c}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:730px;font-size:.89rem}th,td{padding:11px 9px;border-bottom:1px solid #e8edf4;text-align:left;vertical-align:top}th{background:#f5f8fc;color:#53687e;white-space:nowrap}td button{border:0;background:none;color:#1a599b;text-decoration:underline;font-weight:700;padding:0}.note{background:#fff8e6;color:#725c2b;border:1px solid #f3e3b7;border-radius:10px;padding:11px 13px;font-size:.84rem;line-height:1.5}.hidden{display:none!important}.small{font-size:.8rem}.pill{background:#eaf1fa;border-radius:30px;color:#235382;padding:6px 10px;font-size:.82rem}.fields{max-width:460px}.divider{border:0;border-top:1px solid #e7edf4;margin:20px 0}
+    @media(max-width:700px){.hero{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}.market-grid{grid-template-columns:repeat(2,1fr)}.trade-grid{grid-template-columns:1fr 1fr}.wrap{padding:14px 12px 40px}.card{padding:17px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero"><div><div class="brand">CLASS STOCK MARKET</div><h1>우리 반 모의 주식</h1><p>같은 시세로 배우는 가상 투자 · 실제 돈은 사용하지 않습니다</p></div><div id="connection" class="badge">Firebase 연결 확인 중</div></header>
+  <p id="message" class="status" role="status" aria-live="polite"></p>
+
+  <section id="loginView" class="card login-card">
+    <h2>로그인</h2><p class="muted">학생은 학번 2101~2124, 관리자는 admin을 입력하세요.</p>
+    <form id="loginForm"><label for="loginId">학번 또는 관리자 아이디</label><input id="loginId" placeholder="예: 2101 또는 admin" required autocomplete="username" maxlength="5"><label for="loginPassword">비밀번호</label><input id="loginPassword" type="password" placeholder="첫 로그인: 0000" required autocomplete="current-password"><button class="btn full" type="submit">로그인</button></form>
+    <p class="muted small">처음 로그인하면 이름과 새 비밀번호를 등록합니다.</p><div class="note">학급 시연용입니다. 학생과 관리자의 최초 비밀번호는 모두 0000입니다. 관리자부터 먼저 등록하세요. 이 버전의 데이터는 공개·수정 가능하므로 실제 비밀번호와 민감한 개인정보를 입력하지 마세요.</div>
+    <details class="muted small" style="margin-top:16px"><summary>최초 Firebase 연결 안내</summary><p>Firebase 프로젝트 hshs-stock-game에 기본 Firestore 데이터베이스를 만들고 아래 규칙을 게시한 후 이 페이지를 새로고침하세요. 규칙은 이 게임의 모든 데이터를 공개합니다. 다른 서비스의 데이터가 있는 프로젝트에는 그대로 덮어쓰지 마세요.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /stock_game/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre></details>
+  </section>
+
+  <section id="registerView" class="card login-card hidden"><h2>처음 오셨군요!</h2><p id="registerCaption" class="muted"></p><form id="registerForm"><label for="newName">이름</label><input id="newName" maxlength="30" required placeholder="이름 또는 별명"><label for="newPassword">새 비밀번호</label><input id="newPassword" type="password" required minlength="4" maxlength="64" autocomplete="new-password" placeholder="4자 이상, 0000은 사용할 수 없음"><label for="confirmPassword">새 비밀번호 확인</label><input id="confirmPassword" type="password" required minlength="4" maxlength="64" autocomplete="new-password"><button class="btn full" type="submit">등록하고 입장</button><button id="cancelRegister" class="btn secondary full" type="button">뒤로 가기</button></form></section>
+
+  <div id="appView" class="hidden">
+    <div class="between" style="margin-bottom:14px"><span id="welcome" class="pill"></span><button id="logout" class="btn secondary" type="button">로그아웃</button></div>
+    <section class="card"><div class="between"><div><h2>공통 주식 시세</h2><span class="muted">모든 이용자가 같은 시장 데이터를 봅니다</span></div><span id="marketClock" class="pill">시세 불러오는 중</span></div><div id="marketGrid" class="market-grid"></div></section>
+    <div id="studentView" class="hidden">
+      <section class="card"><h2>내 자산</h2><div class="grid" style="margin-top:14px"><div class="metric"><span>보유 현금</span><strong id="cash">—</strong></div><div class="metric"><span>주식 평가액</span><strong id="stockValue">—</strong></div><div class="metric"><span>총자산</span><strong id="totalValue">—</strong></div></div></section>
+      <section class="card"><h2>주식 주문</h2><p class="muted">현재 표시된 시세로 매수하거나 매도합니다.</p><form id="tradeForm" class="trade-grid"><div><label for="symbol">종목</label><select id="symbol"></select></div><div><label for="quantity">수량</label><input id="quantity" type="number" min="1" max="1000" step="1" value="1" required></div><button class="btn" type="submit" value="buy">매수</button><button class="btn red" type="submit" value="sell">매도</button></form></section>
+      <section class="card"><h2>보유 주식</h2><ul id="holdings" class="list"></ul></section>
+      <section class="card"><h2>내 거래 기록</h2><ul id="myHistory" class="list"></ul><button id="moreMine" class="btn secondary hidden" type="button">이전 거래 더 보기</button></section>
+    </div>
+    <div id="adminView" class="hidden">
+      <section class="card"><div class="between"><div><h2>관리자 대시보드</h2><p class="muted">학생 24명의 계좌를 현재 공통 시세로 계산합니다. 학번을 누르면 전체 거래 기록을 볼 수 있습니다.</p></div><span id="studentCount" class="pill"></span></div><div class="table-wrap"><table><thead><tr><th>학번</th><th>이름</th><th>현금</th><th>보유 주식</th><th>평가액</th><th>총자산</th></tr></thead><tbody id="adminRows"></tbody></table></div></section>
+      <section class="card"><h2 id="adminHistoryTitle">학생 거래 기록</h2><p id="adminHistoryHelp" class="muted">위 표에서 학번을 선택하세요.</p><ul id="adminHistory" class="list"></ul><button id="moreAdmin" class="btn secondary hidden" type="button">이전 거래 더 보기</button></section>
+    </div>
+  </div>
+</main>
+<script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getAuth,updatePassword,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
-const config = {
-  apiKey: "AIzaSyDjmEiGQBNDDhJINXoRDEAshWhPFH6-Dqs",
-  authDomain: "hshs-stock-game.firebaseapp.com",
-  projectId: "hshs-stock-game",
-  storageBucket: "hshs-stock-game.firebasestorage.app",
-  messagingSenderId: "997273596684",
-  appId: "1:997273596684:web:e645e9db47282b47bd4f29",
-};
+import {getFirestore,doc,collection,getDocFromServer,setDoc,deleteDoc,onSnapshot,runTransaction,serverTimestamp,query,orderBy,limit,startAfter,getDocsFromServer} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-const $=id=>document.getElementById(id), msg=t=>$('message').textContent=t;
-const studentIds=Array.from({length:24},(_,i)=>String(2101+i));
-const won=n=>`${n.toLocaleString('ko-KR')}원`;
-if(config.apiKey==='PASTE_API_KEY'){msg('관리자: docs/config.js에 Firebase 웹 앱 설정을 입력하세요.');}
-else start();
-function start(){
-const app=initializeApp(config),auth=getAuth(app),game=httpsCallable(getFunctions(app,'asia-northeast3'),'game');
-const call=async (action,data={})=>(await game({action,...data})).data;
-let profile,quote,deadline=0,refreshing=false,busy=false,epoch=0,pending;
-const show=(id,yes)=>$(id).hidden=!yes;
-const list=(id,rows)=>$(id).replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=row;return li;}));
-function draw(){if(!profile)return;
- const holdings=Object.entries(profile.holdings).filter(([,n])=>n>0);
- $('greeting').textContent=profile.name+'님의 계좌';
- const value=quote?holdings.reduce((sum,[s,n])=>sum+quote.prices[s]*n,0):null;
- $('balance').textContent=`현금 ${won(profile.cash)} · 주식 평가액 ${value===null?'조회 중':won(value)}`;
- list('holdings',holdings.length?holdings.map(([s,n])=>`${s} ${n}주`):['보유 주식 없음']);
- list('recent',profile.recent.length?profile.recent.map(o=>`${new Date(o.time).toLocaleString('ko-KR')} · ${o.symbol} ${o.side==='buy'?'매수':'매도'} ${o.qty}주 × ${won(o.price)}`):['거래 내역 없음']);
-}
-async function refresh(){if(refreshing||!profile)return;refreshing=true;const e=epoch;const sent=performance.now();
- try{const q=await call('quote');if(e!==epoch)return;quote=q;deadline=sent+((q.slot+1)*15000-q.now);list('quotes',Object.entries(q.prices).map(([s,p])=>`${s} ${won(p)}`));
-  if(!$('symbol').options.length)for(const s of Object.keys(q.prices))$('symbol').add(new Option(s,s));draw();
- }catch{if(e===epoch){quote=null;deadline=performance.now()+2000;$('clock').textContent='시세 연결 재시도 중';}}finally{refreshing=false;}
-}
-setInterval(()=>{if(!profile)return;const left=deadline-performance.now();if(left<=0)refresh();if(quote)$('clock').textContent=left>0?`다음 시세까지 ${Math.ceil(left/1000)}초`:'시세 갱신 중';for(const b of $('tradeForm').querySelectorAll('button'))b.disabled=busy||!quote||left<=0;},250);
-onAuthStateChanged(auth,async u=>{const e=++epoch;profile=quote=pending=null;deadline=0;show('login',!u);show('logout',!!u);show('intro',false);show('game',false);show('admin',false);show('claim',false);$('students').replaceChildren();if(!u)return;
- try{if(u.providerData.some(p=>p.providerId==='google.com')){const role=await call('role');if(e!==epoch)return;if(role.admin){show('admin',true);$('overview').click();}else show('claim',true);return;}const p=await call('profile');if(e!==epoch)return;profile=p;show('intro',!p);show('game',!!p);if(p){draw();refresh();}}catch{if(e===epoch)msg('계좌를 불러오지 못했습니다. 다시 로그인하세요.');}
-});
-$('claimForm').onsubmit=async e=>{e.preventDefault();const session=epoch;const code=$('setupCode').value.trim();$('setupCode').value='';try{await call('claimAdmin',{code});if(session!==epoch)return;show('claim',false);show('admin',true);$('overview').click();msg('관리자 등록 완료');}catch(error){if(session===epoch)msg(error.message);}};
-let historyStudent, cursor, historyLoad=0;
-async function history(student, append=false){const e=epoch, request=++historyLoad;try{
- if(!append){historyStudent=student;cursor=null;$('history').replaceChildren();$('historyTitle').textContent=student+' 거래 기록';$('more').hidden=true;}
- const data=await call('history',{student,after:cursor});if(e!==epoch||request!==historyLoad)return;
- for(const o of data.items){const li=document.createElement('li');li.textContent=`${new Date(o.time).toLocaleString('ko-KR')} · ${o.symbol} ${o.side==='buy'?'매수':'매도'} ${o.qty}주 × ${won(o.price)}`;$('history').append(li);}
- if(!append&&!data.items.length)list('history',['거래 기록 없음']);cursor=data.next;$('more').hidden=!cursor;
- }catch(error){if(e===epoch&&request===historyLoad)msg(error.message);}}
-$('more').onclick=()=>{if(cursor)history(historyStudent,true);};
-$('overview').onclick=async()=>{const e=epoch;try{const {players,market}=await call('overview');if(e!==epoch)return;
- $('accounts').replaceChildren(...players.map(p=>{const tr=document.createElement('tr');const cell=tr.insertCell(),b=document.createElement('button');b.textContent=p.id;b.onclick=()=>history(p.id);cell.append(b);
- const held=Object.entries(p.holdings).filter(([,n])=>n>0),value=held.reduce((n,[s,q])=>n+(market[s]||0)*q,0);
- for(const x of [p.name??'미등록',p.cash===null?'—':won(p.cash),held.map(([s,n])=>`${s} ${n}주`).join(', ')||'—',p.cash===null?'—':won(value),p.cash===null?'—':won(p.cash+value)])tr.insertCell().textContent=x;return tr;}));
- }catch(error){if(e===epoch)msg(error.message);}};
-$('google').onclick=async()=>{msg('');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch{msg('Google 로그인 실패: 승인된 도메인과 Google 로그인 설정을 확인하세요.');}};
-$('createStudents').onclick=async()=>{
- if(!confirm('2101~2124번 중 없는 학생 계정을 생성할까요? 기존 계정은 변경되지 않습니다.'))return;
- const e=epoch,b=$('createStudents');b.disabled=true;
- try{const rows=await call('createStudents');if(e!==epoch)return;
- list('students',rows.map(r=>`${r.uid}: ${r.status}${r.password?' · 초기 비밀번호 '+r.password:''}`));
- const fresh=rows.filter(r=>r.password);if(fresh.length){const blob=new Blob(['student_id,initial_password\n'+fresh.map(r=>`${r.uid},${r.password}`).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='student-accounts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
- }catch{if(e===epoch)msg('계정 생성 결과를 확인하지 못했습니다. Firebase Authentication에서 생성 여부를 확인하세요.');}finally{b.disabled=false;}
-};
-$('loginForm').onsubmit=async e=>{e.preventDefault();msg('');try{const id=$('student').value.trim();if(id==='admin'){$('google').click();return;}if(!studentIds.includes(id)){msg('등록 대상 학번은 2101~2124입니다.');return;}let password=$('password').value;if(password==='0000'){password=prompt('관리자가 전달한 이 학번의 개인 등록 코드를 입력하세요.');if(!password)return;}await signInWithEmailAndPassword(auth,id+'@students.example.com',password);$('password').value='';}catch{msg('로그인하지 못했습니다. 학번과 비밀번호를 확인하세요.');}};
-$('logout').onclick=async()=>{msg('');await signOut(auth);};
-$('nameForm').onsubmit=async e=>{e.preventDefault();const session=epoch;try{const password=$('newPassword').value;if(password.length<8){msg('새 비밀번호는 8자 이상으로 입력하세요.');return;}await updatePassword(auth.currentUser,password);$('newPassword').value='';const p=await call('name',{name:$('name').value});if(session!==epoch)return;profile=p;show('intro',false);show('game',true);draw();refresh();}catch(error){msg(error.message);}};
-$('tradeForm').onsubmit=async e=>{e.preventDefault();if(busy||!quote||performance.now()>=deadline||!e.submitter)return;const session=epoch;let order={side:e.submitter.value,symbol:$('symbol').value,qty:Number($('qty').value),slot:quote.slot};
- if(pending){order=pending;if(!confirm('이전 주문의 결과가 확인되지 않았습니다. 같은 주문 번호로 결과를 확인할까요?'))return;}
- else{if(!confirm(`${order.symbol} ${order.qty}주 · 주당 ${won(quote.prices[order.symbol])}에 ${order.side==='buy'?'매수':'매도'}할까요?`))return;order.orderId=crypto.randomUUID();}
- busy=true;msg('');try{const p=await call('trade',order);if(session!==epoch)return;profile=p;pending=null;draw();msg('주문 처리 완료');}
- catch(error){if(session!==epoch)return;if(['functions/failed-precondition','functions/invalid-argument','functions/permission-denied'].includes(error.code)){pending=null;msg(error.message);}else{pending=order;msg('주문 결과를 확인하지 못했습니다. 주문 버튼을 다시 눌러 같은 주문의 결과를 확인하세요.');}refresh();}finally{busy=false;}
-};
-}
-
-</script></body></html>
+// 사용자가 제공한 Firebase 웹 앱 설정입니다.
+const firebaseConfig={apiKey:'AIzaSyDjmEiGQBNDDhJINXoRDEAshWhPFH6-Dqs',authDomain:'hshs-stock-game.firebaseapp.com',projectId:'hshs-stock-game',storageBucket:'hshs-stock-game.firebasestorage.app',messagingSenderId:'997273596684',appId:'1:997273596684:web:e645e9db47282b47bd4f29'};
+const db=getFirestore(initializeApp(firebaseConfig));
+const ids=Array.from({length:24},(_,i)=>String(2101+i));
+const STOCKS=[{id:'STAR',name:'별빛전자',base:10000},{id:'GREEN',name:'푸른에너지',base:16000},{id:'PLAY',name:'한빛게임즈',base:7500},{id:'SKY',name:'하늘항공',base:22500}];
+const initialCash=1000000, marketRef=doc(db,'stock_game','market'), usersRef=collection(db,'stock_game','accounts','users');
+const userRef=id=>doc(usersRef,id), tradesRef=id=>collection(userRef(id),'trades');
+const $=id=>document.getElementById(id), show=(id,on)=>$(id).classList.toggle('hidden',!on);
+const money=n=>`${Math.round(n).toLocaleString('ko-KR')}원`;
+const setMessage=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error);};
+const status=(text)=>{$('connection').textContent=text;};
+function errorText(err){if(err?.code==='permission-denied')return 'Firebase에서 접근이 거부됐습니다. Firestore 보안 규칙을 확인하세요.';if(err?.code==='unavailable')return 'Firebase에 연결할 수 없습니다. 인터넷과 Firestore 데이터베이스 설정을 확인하세요.';return err?.message||'오류가 발생했습니다. 인터넷 연결과 Firebase 설정을 확인하세요.';}
+function list(id,items){$(id).replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));}
+function hex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
+async function passwordDigest(password,salt){const enc=new TextEncoder(),key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);return hex(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:150000,hash:'SHA-256'},key,256)));}
+function getPrices(slot){const out={};for(let i=0;i<STOCKS.length;i++){let x=Math.imul((slot^(0x45d9f3b*(i+1)))|0,0x27d4eb2d);x=(x^(x>>>15))>>>0;const noise=(x%301-150)/10000;out[STOCKS[i].id]=Math.max(100,Math.round((STOCKS[i].base*(1+.12*Math.sin(slot/(80+i*21)+i)+noise))/10)*10);}return out;}
+let clockBase=Date.now(), clockMark=performance.now(), clockSynced=false, clockBusy=false, tickBusy=false;
+let current=null, profile=null, market=null, pendingId=null, tradeBusy=false, unsubUser=null, unsubAdmin=null;
+let allUsers=[],historyCursor=null,adminCursor=null,adminStudent=null,historyLoading=false,adminHistoryLoading=false,viewGeneration=0,historyRequest=0,adminHistoryRequest=0;
+function serverNow(){return clockBase+(performance.now()-clockMark);}
+async function syncClock(){if(clockBusy)return;clockBusy=true;const ref=doc(collection(db,'stock_game','system','clock'));try{const t0=performance.now();await setDoc(ref,{at:serverTimestamp()});const snap=await getDocFromServer(ref),t1=performance.now(),ts=snap.data()?.at;if(!ts)throw new Error('서버 시간을 받지 못했습니다.');clockBase=ts.toMillis()+(t1-t0)/2;clockMark=t1;clockSynced=true;status('Firebase 연결됨');deleteDoc(ref).catch(()=>{});await maybeTick();}catch(err){clockSynced=false;status('Firebase 연결 실패');setMessage(errorText(err),true);}finally{clockBusy=false;}}
+async function maybeTick(){if(!clockSynced||tickBusy)return;const slot=Math.floor(serverNow()/15000);if(market&&market.slot>=slot)return;tickBusy=true;try{await runTransaction(db,async tx=>{const snap=await tx.get(marketRef);const old=snap.data();if(!old||old.slot<slot)tx.set(marketRef,{slot,prices:getPrices(slot)});});}catch(err){setMessage(errorText(err),true);}finally{tickBusy=false;}}
+function renderMarket(){const grid=$('marketGrid');grid.replaceChildren();for(const s of STOCKS){const box=document.createElement('div');box.className='stock';const name=document.createElement('span'),price=document.createElement('strong');name.textContent=s.name;price.textContent=market?.prices?.[s.id]?money(market.prices[s.id]):'—';box.append(name,price);grid.append(box);}renderAccount();renderAdmin();}
+function holdingDetails(holdings={}){return STOCKS.filter(s=>(holdings[s.id]||0)>0).map(s=>({name:s.name,id:s.id,qty:holdings[s.id]}));}
+function valueOf(holdings={}){return holdingDetails(holdings).reduce((sum,s)=>sum+(market?.prices?.[s.id]||0)*s.qty,0);}
+function renderAccount(){if(!profile||!current||current==='admin')return;$('welcome').textContent=`${current} · ${profile.name}님`;$('cash').textContent=money(profile.cash);const known=!!market;const value=valueOf(profile.holdings);$('stockValue').textContent=known?money(value):'—';$('totalValue').textContent=known?money(profile.cash+value):'—';const held=holdingDetails(profile.holdings);list('holdings',held.length?held.map(s=>`${s.name} ${s.qty}주 · 평가액 ${known?money(s.qty*market.prices[s.id]):'조회 중'}`):['보유한 주식이 없습니다.']);}
+function renderAdmin(){if(current!=='admin')return;const rows=$('adminRows');rows.replaceChildren();const byId=new Map(allUsers.map(u=>[u.id,u]));$('studentCount').textContent=`등록 ${ids.filter(id=>byId.has(id)).length} / 24명`;
+ for(const id of ids){const u=byId.get(id),tr=document.createElement('tr'),first=document.createElement('td'),button=document.createElement('button');button.type='button';button.textContent=id;button.addEventListener('click',()=>openAdminHistory(id));first.append(button);tr.append(first);const held=holdingDetails(u?.holdings||{}),value=valueOf(u?.holdings||{});const values=[u?.name||'미등록',u?money(u.cash):'—',held.map(h=>`${h.name} ${h.qty}주`).join(', ')||'—',u&&market?money(value):'—',u&&market?money(u.cash+value):'—'];for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td);}rows.append(tr);}}
+async function openAdminHistory(id){adminStudent=id;adminCursor=null;list('adminHistory',[]);$('adminHistoryTitle').textContent=`${id} 거래 기록`;$('adminHistoryHelp').textContent='최근 거래부터 표시합니다.';show('moreAdmin',false);await loadHistory(id,'admin',false);}
+async function loadHistory(id,kind,append){if(append&&(kind==='admin'?adminHistoryLoading:historyLoading))return;if(kind==='admin')adminHistoryLoading=true;else historyLoading=true;const generation=viewGeneration,request=kind==='admin'?++adminHistoryRequest:++historyRequest;const cursor=kind==='admin'?adminCursor:historyCursor;try{let q=query(tradesRef(id),orderBy('at','desc'),limit(50));if(append&&cursor)q=query(tradesRef(id),orderBy('at','desc'),startAfter(cursor),limit(50));const snap=await getDocsFromServer(q);if(generation!==viewGeneration||request!==(kind==='admin'?adminHistoryRequest:historyRequest)||(kind==='admin'&&id!==adminStudent))return;const target=kind==='admin'?'adminHistory':'myHistory';if(!append)$(target).replaceChildren();if(!append&&snap.empty)list(target,['거래 내역이 없습니다.']);for(const d of snap.docs){const o=d.data(),li=document.createElement('li'),name=STOCKS.find(s=>s.id===o.symbol)?.name||o.symbol;li.textContent=`${o.at?.toDate().toLocaleString('ko-KR')||'시간 확인 중'} · ${name} ${o.side==='buy'?'매수':'매도'} ${o.qty}주 × ${money(o.price)}`;$(target).append(li);}const next=snap.size===50?snap.docs[snap.docs.length-1]:null;if(kind==='admin'){adminCursor=next;show('moreAdmin',!!next);}else{historyCursor=next;show('moreMine',!!next);}}catch(err){if(generation===viewGeneration&&request===(kind==='admin'?adminHistoryRequest:historyRequest))setMessage(errorText(err),true);}finally{if(kind==='admin'&&request===adminHistoryRequest)adminHistoryLoading=false;else if(kind==='student'&&request===historyRequest)historyLoading=false;}}
+$('moreAdmin').onclick=()=>adminStudent&&loadHistory(adminStudent,'admin',true);$('moreMine').onclick=()=>current&&loadHistory(current,'student',true);
+function leave(){viewGeneration++;if(unsubUser)unsubUser();if(unsubAdmin)unsubAdmin();unsubUser=unsubAdmin=null;current=profile=pendingId=adminStudent=null;allUsers=[];historyCursor=adminCursor=null;show('appView',false);show('registerView',false);show('studentView',false);show('adminView',false);show('loginView',true);$('loginPassword').value='';$('registerForm').reset();setMessage('');}
+function enter(id,data){current=id;profile=data;pendingId=null;viewGeneration++;show('loginView',false);show('registerView',false);show('appView',true);show('adminView',id==='admin');show('studentView',id!=='admin');$('welcome').textContent=id==='admin'?`관리자 · ${data.name}`:`${id} · ${data.name}님`;setMessage('로그인했습니다.');
+ if(id==='admin'){unsubAdmin=onSnapshot(usersRef,snap=>{allUsers=snap.docs.filter(d=>d.id!=='admin').map(d=>({id:d.id,...d.data()}));renderAdmin();},err=>setMessage(errorText(err),true));}
+ else{unsubUser=onSnapshot(userRef(id),snap=>{if(snap.exists()){profile=snap.data();renderAccount();}},err=>setMessage(errorText(err),true));historyCursor=null;loadHistory(id,'student',false);}renderMarket();}
+$('loginForm').onsubmit=async event=>{event.preventDefault();const id=$('loginId').value.trim().toLowerCase(),password=$('loginPassword').value;if(id!=='admin'&&!ids.includes(id)){setMessage('학번 2101~2124 또는 admin을 입력하세요.',true);return;}const button=event.submitter;button.disabled=true;setMessage('로그인 확인 중입니다.');try{const snap=await getDocFromServer(userRef(id));if(!snap.exists()){if(password!=='0000'){setMessage('최초 비밀번호는 0000입니다.',true);return;}pendingId=id;$('registerCaption').textContent=`${id} 계정의 이름과 새 비밀번호를 설정하세요.`;$('newName').value=id==='admin'?'관리자':'';show('loginView',false);show('registerView',true);setMessage('');}else{const u=snap.data();if(await passwordDigest(password,u.salt)!==u.passwordHash){setMessage('비밀번호가 올바르지 않습니다.',true);return;}enter(id,u);}$('loginPassword').value='';}catch(err){setMessage(errorText(err),true);}finally{button.disabled=false;}};
+$('cancelRegister').onclick=()=>{pendingId=null;$('registerForm').reset();show('registerView',false);show('loginView',true);};
+$('registerForm').onsubmit=async event=>{event.preventDefault();const id=pendingId,name=$('newName').value.trim(),pw=$('newPassword').value,confirm=$('confirmPassword').value;if(!id||!name){setMessage('이름을 입력하세요.',true);return;}if(pw.length<4||pw==='0000'||pw!==confirm){setMessage('새 비밀번호는 0000이 아닌 4자 이상으로, 확인란과 같아야 합니다.',true);return;}const button=event.submitter;button.disabled=true;setMessage('계정을 등록하고 있습니다.');try{const salt=hex(crypto.getRandomValues(new Uint8Array(16))),passwordHash=await passwordDigest(pw,salt),data={name,salt,passwordHash,cash:initialCash,holdings:{},createdAt:serverTimestamp()};await runTransaction(db,async tx=>{const ref=userRef(id),existing=await tx.get(ref);if(existing.exists())throw new Error('이미 등록된 계정입니다. 다시 로그인해 주세요.');tx.set(ref,data);});$('registerForm').reset();enter(id,{...data,createdAt:null});}catch(err){setMessage(errorText(err),true);}finally{button.disabled=false;}};
+$('logout').onclick=leave;
+$('tradeForm').onsubmit=async event=>{event.preventDefault();if(tradeBusy||!current||!market||!clockSynced)return;const uid=current,expectedSlot=market.slot,symbol=$('symbol').value,qty=Number($('quantity').value),side=event.submitter?.value,price=market.prices[symbol];if(!STOCKS.some(s=>s.id===symbol)||!Number.isSafeInteger(qty)||qty<1||qty>1000||!['buy','sell'].includes(side)){setMessage('종목과 1~1000 사이의 정수 수량을 입력하세요.',true);return;}if(expectedSlot!==Math.floor(serverNow()/15000)){setMessage('시세를 갱신하고 있습니다. 잠시 후 다시 주문하세요.',true);maybeTick();return;}const name=STOCKS.find(s=>s.id===symbol).name;if(!confirm(`${name} ${qty}주를 주당 ${money(price)}에 ${side==='buy'?'매수':'매도'}할까요?`))return;tradeBusy=true;const generation=viewGeneration,order=doc(tradesRef(uid));setMessage('주문을 처리하고 있습니다.');try{await runTransaction(db,async tx=>{const accountRef=userRef(uid);const account=await tx.get(accountRef),quote=await tx.get(marketRef),existing=await tx.get(order);if(existing.exists())return;const p=account.data(),q=quote.data();if(!p||!q||q.slot!==expectedSlot||q.prices?.[symbol]!==price||Math.floor(serverNow()/15000)!==expectedSlot)throw new Error('시세가 바뀌었습니다. 새 가격을 확인하고 다시 주문하세요.');const holdings={...(p.holdings||{})},delta=side==='buy'?qty:-qty,newQty=(holdings[symbol]||0)+delta,newCash=p.cash-price*delta;if(newQty<0)throw new Error('보유 수량이 부족합니다.');if(newCash<0)throw new Error('현금이 부족합니다.');holdings[symbol]=newQty;tx.update(accountRef,{cash:newCash,holdings});tx.set(order,{symbol,side,qty,price,at:serverTimestamp()});});if(generation===viewGeneration){setMessage('주문이 체결되었습니다.');historyCursor=null;await loadHistory(uid,'student',false);}}catch(err){if(generation===viewGeneration){setMessage(errorText(err),true);maybeTick();}}finally{tradeBusy=false;}};
+for(const s of STOCKS){const option=document.createElement('option');option.value=s.id;option.textContent=s.name;$('symbol').append(option);}
+onSnapshot(marketRef,snap=>{market=snap.exists()?snap.data():null;renderMarket();},err=>{status('Firebase 연결 실패');setMessage(errorText(err),true);});
+renderMarket();syncClock();setInterval(syncClock,300000);setInterval(()=>{if(clockSynced){const remaining=15000-(serverNow()%15000),currentSlot=Math.floor(serverNow()/15000);$('marketClock').textContent=market&&market.slot===currentSlot?`다음 가격까지 ${Math.ceil(remaining/1000)}초`:'공통 시세 갱신 중';if(!market||market.slot<currentSlot)maybeTick();}for(const button of $('tradeForm').querySelectorAll('button'))button.disabled=tradeBusy||!clockSynced||!market||market.slot!==Math.floor(serverNow()/15000);},500);
+</script>
+</body>
+</html>
