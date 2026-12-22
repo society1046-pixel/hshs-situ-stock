@@ -1,13 +1,13 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리 반 모의 주식</title><style>
 *{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#172435;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:24px}section,header{background:white;border-radius:16px;padding:20px;margin:16px 0}header{background:#132a45;color:white}h1,h2{margin:0 0 12px}input,button,select{font:inherit;padding:9px 12px;margin:4px;border:1px solid #a1aabb;border-radius:8px}button{background:#163f76;color:white;cursor:pointer}button:disabled{opacity:.45}label{display:inline-block}#message{min-height:1.6em;color:#9c2626}li{margin:5px 0}small{color:#526074}
 </style></head><body><main><header><h1>우리 반 모의 주식</h1>가상 자금으로 거래하는 교실 주식시장</header><p id="message" role="status"></p>
-<section id="login" hidden><h2>학번으로 로그인</h2><form id="loginForm"><label>학번 <input id="student" required inputmode="numeric" pattern="21(0[1-9]|1[0-9]|2[0-4])" maxlength="4" autocomplete="username"></label><label>비밀번호 <input id="password" required type="password" autocomplete="current-password"></label><button>로그인</button></form></section>
+<section id="login" hidden><h2>학번으로 로그인</h2><form id="loginForm"><label>학번 <input id="student" required pattern="admin|21(0[1-9]|1[0-9]|2[0-4])" maxlength="5" autocomplete="username"></label><label>비밀번호 <input id="password" type="password" autocomplete="current-password"></label><button>로그인</button></form><button id="google" type="button">관리자 Google 로그인</button><details><summary>학생 첫 로그인 안내</summary>비밀번호에 0000을 입력한 뒤 관리자가 전달한 개인 등록 코드를 입력하세요.</details></section>
 <button id="logout" hidden>로그아웃</button>
-<section id="intro" hidden><h2>이름 등록</h2><form id="nameForm"><label>이름 <input id="name" required maxlength="30"></label><button>입장</button></form></section>
+<section id="claim" hidden><h2>최초 관리자 등록</h2><form id="claimForm"><label>등록 코드 <input id="setupCode" type="password" required></label><button>관리자 등록</button></form></section><section id="admin" hidden><h2>관리자 · 학생 계정</h2><p>없는 계정만 생성합니다. 초기 비밀번호 CSV는 학생에게 개별 전달하고 GitHub에 올리지 마세요.</p><button id="createStudents">2101~2124 계정 생성</button><ul id="students"></ul><h2>학생별 계좌</h2><button id="overview">계좌·시세 새로고침</button><div style="overflow:auto"><table><thead><tr><th>학번</th><th>이름</th><th>현금</th><th>보유 종목</th><th>평가액</th><th>총자산</th></tr></thead><tbody id="accounts"></tbody></table></div><h2 id="historyTitle">거래 기록</h2><ol id="history"></ol><button id="more" hidden>이전 거래 더 보기</button></section><section id="intro" hidden><h2>이름 등록</h2><form id="nameForm"><label>이름 <input id="name" required maxlength="30"></label><label>새 비밀번호 <input id="newPassword" type="password" required minlength="8" autocomplete="new-password"></label><button>등록하고 입장</button></form></section>
 <div id="game" hidden><section><h2 id="greeting"></h2><p id="balance"></p></section><section><h2>시장 가격</h2><small id="clock"></small><ul id="quotes"></ul><form id="tradeForm"><label>종목 <select id="symbol"></select></label><label>수량 <input id="qty" type="number" min="1" max="1000" value="1" required></label><button value="buy" disabled>매수</button><button value="sell" disabled>매도</button></form></section><section><h2>내 보유 주식</h2><ul id="holdings"></ul></section><section><h2>최근 거래</h2><ol id="recent"></ol></section></div>
 </main><script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getAuth,updatePassword,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 const config = {
   apiKey: "AIzaSyDjmEiGQBNDDhJINXoRDEAshWhPFH6-Dqs",
@@ -19,6 +19,7 @@ const config = {
 };
 
 const $=id=>document.getElementById(id), msg=t=>$('message').textContent=t;
+const studentIds=Array.from({length:24},(_,i)=>String(2101+i));
 const won=n=>`${n.toLocaleString('ko-KR')}원`;
 if(config.apiKey==='PASTE_API_KEY'){msg('관리자: docs/config.js에 Firebase 웹 앱 설정을 입력하세요.');}
 else start();
@@ -42,12 +43,35 @@ async function refresh(){if(refreshing||!profile)return;refreshing=true;const e=
  }catch{if(e===epoch){quote=null;deadline=performance.now()+2000;$('clock').textContent='시세 연결 재시도 중';}}finally{refreshing=false;}
 }
 setInterval(()=>{if(!profile)return;const left=deadline-performance.now();if(left<=0)refresh();if(quote)$('clock').textContent=left>0?`다음 시세까지 ${Math.ceil(left/1000)}초`:'시세 갱신 중';for(const b of $('tradeForm').querySelectorAll('button'))b.disabled=busy||!quote||left<=0;},250);
-onAuthStateChanged(auth,async u=>{const e=++epoch;profile=quote=pending=null;deadline=0;show('login',!u);show('logout',!!u);show('intro',false);show('game',false);if(!u)return;
- try{const p=await call('profile');if(e!==epoch)return;profile=p;show('intro',!p);show('game',!!p);if(p){draw();refresh();}}catch{if(e===epoch)msg('계좌를 불러오지 못했습니다. 다시 로그인하세요.');}
+onAuthStateChanged(auth,async u=>{const e=++epoch;profile=quote=pending=null;deadline=0;show('login',!u);show('logout',!!u);show('intro',false);show('game',false);show('admin',false);show('claim',false);$('students').replaceChildren();if(!u)return;
+ try{if(u.providerData.some(p=>p.providerId==='google.com')){const role=await call('role');if(e!==epoch)return;if(role.admin){show('admin',true);$('overview').click();}else show('claim',true);return;}const p=await call('profile');if(e!==epoch)return;profile=p;show('intro',!p);show('game',!!p);if(p){draw();refresh();}}catch{if(e===epoch)msg('계좌를 불러오지 못했습니다. 다시 로그인하세요.');}
 });
-$('loginForm').onsubmit=async e=>{e.preventDefault();msg('');try{await signInWithEmailAndPassword(auth,$('student').value+'@students.example.com',$('password').value);$('password').value='';}catch{msg('로그인하지 못했습니다. 학번과 비밀번호를 확인하세요.');}};
+$('claimForm').onsubmit=async e=>{e.preventDefault();const session=epoch;const code=$('setupCode').value.trim();$('setupCode').value='';try{await call('claimAdmin',{code});if(session!==epoch)return;show('claim',false);show('admin',true);$('overview').click();msg('관리자 등록 완료');}catch(error){if(session===epoch)msg(error.message);}};
+let historyStudent, cursor, historyLoad=0;
+async function history(student, append=false){const e=epoch, request=++historyLoad;try{
+ if(!append){historyStudent=student;cursor=null;$('history').replaceChildren();$('historyTitle').textContent=student+' 거래 기록';$('more').hidden=true;}
+ const data=await call('history',{student,after:cursor});if(e!==epoch||request!==historyLoad)return;
+ for(const o of data.items){const li=document.createElement('li');li.textContent=`${new Date(o.time).toLocaleString('ko-KR')} · ${o.symbol} ${o.side==='buy'?'매수':'매도'} ${o.qty}주 × ${won(o.price)}`;$('history').append(li);}
+ if(!append&&!data.items.length)list('history',['거래 기록 없음']);cursor=data.next;$('more').hidden=!cursor;
+ }catch(error){if(e===epoch&&request===historyLoad)msg(error.message);}}
+$('more').onclick=()=>{if(cursor)history(historyStudent,true);};
+$('overview').onclick=async()=>{const e=epoch;try{const {players,market}=await call('overview');if(e!==epoch)return;
+ $('accounts').replaceChildren(...players.map(p=>{const tr=document.createElement('tr');const cell=tr.insertCell(),b=document.createElement('button');b.textContent=p.id;b.onclick=()=>history(p.id);cell.append(b);
+ const held=Object.entries(p.holdings).filter(([,n])=>n>0),value=held.reduce((n,[s,q])=>n+(market[s]||0)*q,0);
+ for(const x of [p.name??'미등록',p.cash===null?'—':won(p.cash),held.map(([s,n])=>`${s} ${n}주`).join(', ')||'—',p.cash===null?'—':won(value),p.cash===null?'—':won(p.cash+value)])tr.insertCell().textContent=x;return tr;}));
+ }catch(error){if(e===epoch)msg(error.message);}};
+$('google').onclick=async()=>{msg('');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch{msg('Google 로그인 실패: 승인된 도메인과 Google 로그인 설정을 확인하세요.');}};
+$('createStudents').onclick=async()=>{
+ if(!confirm('2101~2124번 중 없는 학생 계정을 생성할까요? 기존 계정은 변경되지 않습니다.'))return;
+ const e=epoch,b=$('createStudents');b.disabled=true;
+ try{const rows=await call('createStudents');if(e!==epoch)return;
+ list('students',rows.map(r=>`${r.uid}: ${r.status}${r.password?' · 초기 비밀번호 '+r.password:''}`));
+ const fresh=rows.filter(r=>r.password);if(fresh.length){const blob=new Blob(['student_id,initial_password\n'+fresh.map(r=>`${r.uid},${r.password}`).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='student-accounts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+ }catch{if(e===epoch)msg('계정 생성 결과를 확인하지 못했습니다. Firebase Authentication에서 생성 여부를 확인하세요.');}finally{b.disabled=false;}
+};
+$('loginForm').onsubmit=async e=>{e.preventDefault();msg('');try{const id=$('student').value.trim();if(id==='admin'){$('google').click();return;}if(!studentIds.includes(id)){msg('등록 대상 학번은 2101~2124입니다.');return;}let password=$('password').value;if(password==='0000'){password=prompt('관리자가 전달한 이 학번의 개인 등록 코드를 입력하세요.');if(!password)return;}await signInWithEmailAndPassword(auth,id+'@students.example.com',password);$('password').value='';}catch{msg('로그인하지 못했습니다. 학번과 비밀번호를 확인하세요.');}};
 $('logout').onclick=async()=>{msg('');await signOut(auth);};
-$('nameForm').onsubmit=async e=>{e.preventDefault();const session=epoch;try{const p=await call('name',{name:$('name').value});if(session!==epoch)return;profile=p;show('intro',false);show('game',true);draw();refresh();}catch(error){msg(error.message);}};
+$('nameForm').onsubmit=async e=>{e.preventDefault();const session=epoch;try{const password=$('newPassword').value;if(password.length<8){msg('새 비밀번호는 8자 이상으로 입력하세요.');return;}await updatePassword(auth.currentUser,password);$('newPassword').value='';const p=await call('name',{name:$('name').value});if(session!==epoch)return;profile=p;show('intro',false);show('game',true);draw();refresh();}catch(error){msg(error.message);}};
 $('tradeForm').onsubmit=async e=>{e.preventDefault();if(busy||!quote||performance.now()>=deadline||!e.submitter)return;const session=epoch;let order={side:e.submitter.value,symbol:$('symbol').value,qty:Number($('qty').value),slot:quote.slot};
  if(pending){order=pending;if(!confirm('이전 주문의 결과가 확인되지 않았습니다. 같은 주문 번호로 결과를 확인할까요?'))return;}
  else{if(!confirm(`${order.symbol} ${order.qty}주 · 주당 ${won(quote.prices[order.symbol])}에 ${order.side==='buy'?'매수':'매도'}할까요?`))return;order.orderId=crypto.randomUUID();}
