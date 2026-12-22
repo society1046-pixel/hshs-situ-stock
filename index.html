@@ -1,0 +1,59 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>우리 반 모의 주식</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#172435;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:24px}section,header{background:white;border-radius:16px;padding:20px;margin:16px 0}header{background:#132a45;color:white}h1,h2{margin:0 0 12px}input,button,select{font:inherit;padding:9px 12px;margin:4px;border:1px solid #a1aabb;border-radius:8px}button{background:#163f76;color:white;cursor:pointer}button:disabled{opacity:.45}label{display:inline-block}#message{min-height:1.6em;color:#9c2626}li{margin:5px 0}small{color:#526074}
+</style></head><body><main><header><h1>우리 반 모의 주식</h1>가상 자금으로 거래하는 교실 주식시장</header><p id="message" role="status"></p>
+<section id="login" hidden><h2>학번으로 로그인</h2><form id="loginForm"><label>학번 <input id="student" required inputmode="numeric" pattern="21(0[1-9]|1[0-9]|2[0-4])" maxlength="4" autocomplete="username"></label><label>비밀번호 <input id="password" required type="password" autocomplete="current-password"></label><button>로그인</button></form></section>
+<button id="logout" hidden>로그아웃</button>
+<section id="intro" hidden><h2>이름 등록</h2><form id="nameForm"><label>이름 <input id="name" required maxlength="30"></label><button>입장</button></form></section>
+<div id="game" hidden><section><h2 id="greeting"></h2><p id="balance"></p></section><section><h2>시장 가격</h2><small id="clock"></small><ul id="quotes"></ul><form id="tradeForm"><label>종목 <select id="symbol"></select></label><label>수량 <input id="qty" type="number" min="1" max="1000" value="1" required></label><button value="buy" disabled>매수</button><button value="sell" disabled>매도</button></form></section><section><h2>내 보유 주식</h2><ul id="holdings"></ul></section><section><h2>최근 거래</h2><ol id="recent"></ol></section></div>
+</main><script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
+const config = {
+  apiKey: "AIzaSyDjmEiGQBNDDhJINXoRDEAshWhPFH6-Dqs",
+  authDomain: "hshs-stock-game.firebaseapp.com",
+  projectId: "hshs-stock-game",
+  storageBucket: "hshs-stock-game.firebasestorage.app",
+  messagingSenderId: "997273596684",
+  appId: "1:997273596684:web:e645e9db47282b47bd4f29",
+};
+
+const $=id=>document.getElementById(id), msg=t=>$('message').textContent=t;
+const won=n=>`${n.toLocaleString('ko-KR')}원`;
+if(config.apiKey==='PASTE_API_KEY'){msg('관리자: docs/config.js에 Firebase 웹 앱 설정을 입력하세요.');}
+else start();
+function start(){
+const app=initializeApp(config),auth=getAuth(app),game=httpsCallable(getFunctions(app,'asia-northeast3'),'game');
+const call=async (action,data={})=>(await game({action,...data})).data;
+let profile,quote,deadline=0,refreshing=false,busy=false,epoch=0,pending;
+const show=(id,yes)=>$(id).hidden=!yes;
+const list=(id,rows)=>$(id).replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=row;return li;}));
+function draw(){if(!profile)return;
+ const holdings=Object.entries(profile.holdings).filter(([,n])=>n>0);
+ $('greeting').textContent=profile.name+'님의 계좌';
+ const value=quote?holdings.reduce((sum,[s,n])=>sum+quote.prices[s]*n,0):null;
+ $('balance').textContent=`현금 ${won(profile.cash)} · 주식 평가액 ${value===null?'조회 중':won(value)}`;
+ list('holdings',holdings.length?holdings.map(([s,n])=>`${s} ${n}주`):['보유 주식 없음']);
+ list('recent',profile.recent.length?profile.recent.map(o=>`${new Date(o.time).toLocaleString('ko-KR')} · ${o.symbol} ${o.side==='buy'?'매수':'매도'} ${o.qty}주 × ${won(o.price)}`):['거래 내역 없음']);
+}
+async function refresh(){if(refreshing||!profile)return;refreshing=true;const e=epoch;const sent=performance.now();
+ try{const q=await call('quote');if(e!==epoch)return;quote=q;deadline=sent+((q.slot+1)*15000-q.now);list('quotes',Object.entries(q.prices).map(([s,p])=>`${s} ${won(p)}`));
+  if(!$('symbol').options.length)for(const s of Object.keys(q.prices))$('symbol').add(new Option(s,s));draw();
+ }catch{if(e===epoch){quote=null;deadline=performance.now()+2000;$('clock').textContent='시세 연결 재시도 중';}}finally{refreshing=false;}
+}
+setInterval(()=>{if(!profile)return;const left=deadline-performance.now();if(left<=0)refresh();if(quote)$('clock').textContent=left>0?`다음 시세까지 ${Math.ceil(left/1000)}초`:'시세 갱신 중';for(const b of $('tradeForm').querySelectorAll('button'))b.disabled=busy||!quote||left<=0;},250);
+onAuthStateChanged(auth,async u=>{const e=++epoch;profile=quote=pending=null;deadline=0;show('login',!u);show('logout',!!u);show('intro',false);show('game',false);if(!u)return;
+ try{const p=await call('profile');if(e!==epoch)return;profile=p;show('intro',!p);show('game',!!p);if(p){draw();refresh();}}catch{if(e===epoch)msg('계좌를 불러오지 못했습니다. 다시 로그인하세요.');}
+});
+$('loginForm').onsubmit=async e=>{e.preventDefault();msg('');try{await signInWithEmailAndPassword(auth,$('student').value+'@students.example.com',$('password').value);$('password').value='';}catch{msg('로그인하지 못했습니다. 학번과 비밀번호를 확인하세요.');}};
+$('logout').onclick=async()=>{msg('');await signOut(auth);};
+$('nameForm').onsubmit=async e=>{e.preventDefault();const session=epoch;try{const p=await call('name',{name:$('name').value});if(session!==epoch)return;profile=p;show('intro',false);show('game',true);draw();refresh();}catch(error){msg(error.message);}};
+$('tradeForm').onsubmit=async e=>{e.preventDefault();if(busy||!quote||performance.now()>=deadline||!e.submitter)return;const session=epoch;let order={side:e.submitter.value,symbol:$('symbol').value,qty:Number($('qty').value),slot:quote.slot};
+ if(pending){order=pending;if(!confirm('이전 주문의 결과가 확인되지 않았습니다. 같은 주문 번호로 결과를 확인할까요?'))return;}
+ else{if(!confirm(`${order.symbol} ${order.qty}주 · 주당 ${won(quote.prices[order.symbol])}에 ${order.side==='buy'?'매수':'매도'}할까요?`))return;order.orderId=crypto.randomUUID();}
+ busy=true;msg('');try{const p=await call('trade',order);if(session!==epoch)return;profile=p;pending=null;draw();msg('주문 처리 완료');}
+ catch(error){if(session!==epoch)return;if(['functions/failed-precondition','functions/invalid-argument','functions/permission-denied'].includes(error.code)){pending=null;msg(error.message);}else{pending=order;msg('주문 결과를 확인하지 못했습니다. 주문 버튼을 다시 눌러 같은 주문의 결과를 확인하세요.');}refresh();}finally{busy=false;}
+};
+}
+
+</script></body></html>
